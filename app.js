@@ -28,6 +28,7 @@ async function loadCameraDataset(){
   if(data.type!=="FeatureCollection"||!Array.isArray(data.features)||data.features.length<50000)throw Error("The published camera inventory was incomplete or had an unexpected format. No route was shown.");
   return data.features;
  })();
+ cameraDatasetPromise=cameraDatasetPromise.catch(error=>{cameraDatasetPromise=null;throw error;});
  return cameraDatasetPromise;
 }
 async function fetchCameras(shape){
