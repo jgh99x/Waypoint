@@ -69,6 +69,14 @@ function prepareExportLinks(){
  if(gpxObjectUrl)URL.revokeObjectURL(gpxObjectUrl);
  gpxObjectUrl=URL.createObjectURL(new Blob([xml],{type:"application/gpx+xml"}));
  $("download-gpx").href=gpxObjectUrl;
+ $("download-gpx").onclick=async event=>{
+  if(!navigator.share||!navigator.canShare)return;
+  const file=new File([xml],"waypoint-route.gpx",{type:"application/gpx+xml"});
+  if(!navigator.canShare({files:[file]}))return;
+  event.preventDefault();
+  try{await navigator.share({files:[file],title:"Waypoint GPX route"});}
+  catch(err){if(err.name!=="AbortError")status("Could not open the iPhone share sheet. Try the GPX link again.");}
+ };
 }
 function renderDirections(maneuvers){const list=$("steps");list.innerHTML="";for(const m of maneuvers){const li=document.createElement("li");li.textContent=(m.instruction||"Continue")+(m.length>0?" · "+Number(m.length).toFixed(2)+" mi":"");list.appendChild(li)}$("directions").classList.remove("hidden")}
 $("go").onclick=async()=>{const a=$("start").value.trim(),b=$("destination").value.trim();if(!a||!b){status("Enter both a starting point and destination.");return}const btn=$("go");btn.disabled=true;clear();try{const[from,to]=await Promise.all([geocode(a),geocode(b)]);status("Calculating the initial route…");let route=await getRoute(from,to,[]);let cameraMap=new Map();let excluded=[];const avoid=$("avoid-cameras").checked;if(avoid){for(let pass=0;pass<5;pass++){status(pass===0?"Loading DeFlock camera records and checking the route…":"Rechecking the adjusted route against DeFlock camera records…");const nearby=await fetchCameras(route.shape);for(const c of nearby)if(nearRoute(c,route.shape,350))cameraMap.set(c.id,c);excluded=Array.from(cameraMap.values());if(excluded.length>120)throw Error("Too many mapped cameras are close to this route for reliable exclusion. No route was displayed.");if(!excluded.length)break;status("Excluding "+excluded.length+" mapped camera locations with road-area buffers…");route=await getRoute(from,to,excluded);const fresh=await fetchCameras(route.shape);let added=0;for(const c of fresh)if(nearRoute(c,route.shape,350)&&!cameraMap.has(c.id)){cameraMap.set(c.id,c);added++}if(!added)break;excluded=Array.from(cameraMap.values())} }
